@@ -98,6 +98,7 @@ export const content = {
     clear: "Limpiar todo",
     next: "Siguiente →",
     hint: "Dibuje sobre la imagen para continuar",
+    sizeError: "El dibujo es demasiado grande. Deshaga algunos trazos.",
     showInstructions: "Ver instrucciones",
     hideInstructions: "Ocultar instrucciones",
   },

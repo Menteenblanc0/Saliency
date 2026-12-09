@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { annotationFits } from "../lib/annotation";
 import type { ImageItem, Stroke, Tool } from "../lib/types";
 import { normalizeStrokes } from "../lib/strokes";
 import { content } from "../content";
@@ -7,6 +8,7 @@ import { BrushIcon, EraserIcon, UndoIcon, TrashIcon, InfoIcon } from "../compone
 
 export function AnnotationScreen({
   imageIndex,
+  participantId,
   onDone,
   onSkip,
   onPause,
@@ -14,6 +16,7 @@ export function AnnotationScreen({
   total,
 }: {
   imageIndex: number;
+  participantId: string;
   // Entrega los trazos ya normalizados; el guardado ocurre en la pantalla de calificación.
   onDone: (strokes: Stroke[]) => void;
   onSkip: () => void;
@@ -26,6 +29,7 @@ export function AnnotationScreen({
   const [brushSize, setBrushSize] = useState(28);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [showInstructions, setShowInstructions] = useState(false);
+  const [sizeError, setSizeError] = useState(false);
 
   // Precarga de la siguiente imagen para que la transición sea instantánea.
   useEffect(() => {
@@ -40,11 +44,23 @@ export function AnnotationScreen({
   // El servidor exige al menos un trazo de pincel: un trazo solo de borrador no basta.
   const hasBrush = strokes.some((s) => s.tool === "brush");
 
-  const undo = () => setStrokes((prev) => prev.slice(0, -1));
-  const clear = () => setStrokes([]);
+  const undo = () => {
+    setStrokes((prev) => prev.slice(0, -1));
+    setSizeError(false);
+  };
+  const clear = () => {
+    setStrokes([]);
+    setSizeError(false);
+  };
 
   const handleNext = () => {
-    onDone(normalizeStrokes(strokes));
+    const normalized = normalizeStrokes(strokes);
+    // Reserva espacio para la respuesta de diseño más larga.
+    if (!annotationFits({ participantId, imageId: currentImage.id, strokes: normalized, designAnswer: "no_determina" })) {
+      setSizeError(true);
+      return;
+    }
+    onDone(normalized);
   };
 
   // Pausar: si hay trazos sin guardar se avisa de que esa imagen se repetirá.
@@ -68,7 +84,7 @@ export function AnnotationScreen({
       className="h-5 leading-5 flex items-center justify-center text-xs"
       style={{ color: "var(--muted-foreground)" }}
     >
-      {!hasBrush ? content.annotation.hint : "\u00A0"}
+      {sizeError ? content.annotation.sizeError : !hasBrush ? content.annotation.hint : "\u00A0"}
     </div>
   );
 

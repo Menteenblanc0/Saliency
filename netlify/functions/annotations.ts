@@ -9,10 +9,9 @@
 // esa imagen ya existe, se responde 200 con { duplicate: true }.
 
 import { supabase, json, UUID_RE, PG_UNIQUE_VIOLATION, participantExists } from "../lib/shared";
+import { MAX_ANNOTATION_BYTES, type AnnotationPayload } from "../../src/lib/annotation";
 
 const DESIGN_ANSWERS = ["si", "no", "no_determina"];
-const MAX_STROKES = 300;
-const MAX_POINTS_PER_STROKE = 5000;
 
 const isUnit = (n: unknown): boolean =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
@@ -37,12 +36,8 @@ function validate(body: unknown): string | null {
   ) {
     return "designAnswer inválido";
   }
-  if (
-    !Array.isArray(strokes) ||
-    strokes.length === 0 ||
-    strokes.length > MAX_STROKES
-  ) {
-    return `strokes debe tener entre 1 y ${MAX_STROKES} trazos`;
+  if (!Array.isArray(strokes) || strokes.length === 0) {
+    return "strokes debe contener al menos un trazo";
   }
 
   let hasBrush = false;
@@ -54,9 +49,7 @@ function validate(body: unknown): string | null {
     if (!isUnit(size) || (size as number) === 0) {
       return "size debe estar entre 0 (exclusivo) y 1";
     }
-    if (!Array.isArray(points) || points.length > MAX_POINTS_PER_STROKE) {
-      return `Cada trazo admite como máximo ${MAX_POINTS_PER_STROKE} puntos`;
-    }
+    if (!Array.isArray(points)) return "points debe ser una lista";
     for (const p of points) {
       if (typeof p !== "object" || p === null) return "Punto inválido";
       const { x, y } = p as Record<string, unknown>;
@@ -75,7 +68,11 @@ export default async (req: Request) => {
 
   let body: unknown;
   try {
-    body = await req.json();
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > MAX_ANNOTATION_BYTES) {
+      return json({ error: "El cuerpo de la anotación supera el tamaño máximo permitido" }, 413);
+    }
+    body = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return json({ error: "JSON inválido" }, 400);
   }
@@ -83,12 +80,7 @@ export default async (req: Request) => {
   const invalid = validate(body);
   if (invalid) return json({ error: invalid }, 400);
 
-  const { participantId, imageId, strokes, designAnswer } = body as {
-    participantId: string;
-    imageId: string;
-    strokes: unknown[];
-    designAnswer: string;
-  };
+  const { participantId, imageId, strokes, designAnswer } = body as AnnotationPayload;
 
   // Solo se aceptan respuestas de participantes registrados (tabla participants).
   try {
