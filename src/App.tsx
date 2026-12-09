@@ -251,6 +251,7 @@ export default function App() {
       {view === "annotation" && participant && (
         <AnnotationScreen
           imageIndex={imageIndex}
+          participantId={participant.participantId}
           onDone={handleAnnotationDone}
           onSkip={() => goToNextImage(false)}
           onPause={handlePause}

@@ -1,9 +1,10 @@
-import type { DesignAnswer, ImageItem, Stroke } from "./types";
+import type { AnnotationPayload } from "./annotation";
+import type { ImageItem } from "./types";
 
 // Incluye el código funcional del servidor cuando la respuesta lo proporciona.
 export class ApiError extends Error {
-  constructor(public status: number, public code?: string) {
-    super(`La función respondió con error ${status}`);
+  constructor(public status: number, public code?: string, detail?: string) {
+    super(detail ? `La función respondió con error ${status}: ${detail}` : `La función respondió con error ${status}`);
   }
 }
 
@@ -12,7 +13,9 @@ async function ensureOk(res: Response): Promise<void> {
   const data: unknown = await res.json().catch(() => null);
   const code = typeof data === "object" && data !== null && "code" in data
     && typeof data.code === "string" ? data.code : undefined;
-  throw new ApiError(res.status, code);
+  const detail = typeof data === "object" && data !== null && "error" in data
+    && typeof data.error === "string" ? data.error : undefined;
+  throw new ApiError(res.status, code, detail);
 }
 
 export async function fetchImages(): Promise<ImageItem[]> {
@@ -83,12 +86,7 @@ export async function postComplete(participantId: string): Promise<void> {
   await postJson("/.netlify/functions/complete", { participantId });
 }
 
-export async function postAnnotation(payload: {
-  participantId: string;
-  imageId: string;
-  strokes: Stroke[];
-  designAnswer: DesignAnswer;
-}): Promise<void> {
+export async function postAnnotation(payload: AnnotationPayload): Promise<void> {
   await postJson("/.netlify/functions/annotations", payload);
 }
 
